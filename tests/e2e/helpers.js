@@ -201,6 +201,13 @@ function resetPlugin() {
 	wpEval(
 		`$defaults  = WP_DBManager_Options::defaults();
 		$binaries  = WP_DBManager_Database::detect_binaries();
+		// wp-env puts wrappers first on the PATH, and they add a flag ahead of the
+		// --defaults-extra-file that has to come first.
+		foreach ( array( 'mysqldump', 'mysql' ) as $binary ) {
+			if ( is_executable( '/usr/bin/' . $binary ) ) {
+				$binaries[ $binary ] = '/usr/bin/' . $binary;
+			}
+		}
 		$defaults['mysqldumppath'] = $binaries['mysqldump'];
 		$defaults['mysqlpath']     = $binaries['mysql'];
 		WP_DBManager_Options::update( $defaults );
