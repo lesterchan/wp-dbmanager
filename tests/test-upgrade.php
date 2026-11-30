@@ -121,4 +121,52 @@ class WP_DBManager_Upgrade_Test extends WP_DBManager_TestCase {
 
 		$this->assertSame( array( 'db', 'plugin' ), $keys, 'The markers row holds exactly these two keys.' );
 	}
+
+	/**
+	 * Dumps an earlier version left under a guessable name are renamed.
+	 */
+	public function test_guessable_dumps_are_renamed_on_upgrade() {
+		$checksummed = str_repeat( 'a', 32 ) . '_-_1700000002_-_' . DB_NAME . '.sql.gz';
+		$uploaded    = 'before-the-redesign.sql';
+
+		self::write_file( $this->backup_dir . '/1700000000_-_' . DB_NAME . '.sql', 'plain' );
+		self::write_file( $this->backup_dir . '/1700000001_-_' . DB_NAME . '.sql.gz', 'gzipped' );
+		self::write_file( $this->backup_dir . '/' . $checksummed, 'finished' );
+		self::write_file( $this->backup_dir . '/' . $uploaded, 'by hand' );
+
+		update_option(
+			WP_DBManager_Options::VERSION,
+			array(
+				'plugin' => '4.0.0',
+				'db'     => WP_DBMANAGER_DB_VERSION,
+			)
+		);
+
+		WP_DBManager_Options::maybe_upgrade();
+
+		$names = wp_list_pluck( WP_DBManager_Backups::all( $this->backup_dir ), 'name' );
+
+		$this->assertCount( 4, $names, 'Nothing is deleted.' );
+		$this->assertContains( $checksummed, $names, 'A finished backup keeps its name.' );
+		$this->assertContains( $uploaded, $names, 'And so does a file the site owner put there.' );
+		$this->assertCount( 2, preg_grep( '/^[0-9a-f]{40}_-_170000000[01]_-_/', $names ), 'Both guessable dumps gain a random token.' );
+		$this->assertCount( 0, preg_grep( '/^\d+_-_/', $names ), 'And neither is left under its old name.' );
+	}
+
+	/**
+	 * A batch file an interrupted backup left behind is removed.
+	 *
+	 * It can hold the database password, and no later backup overwrites it now
+	 * that each one picks its own name.
+	 */
+	public function test_a_leftover_batch_file_is_removed_on_upgrade() {
+		$batch = $this->backup_dir . '/wp-dbmanager.bat';
+
+		self::write_file( $batch, 'mysqldump' );
+		delete_option( WP_DBManager_Options::VERSION );
+
+		WP_DBManager_Options::maybe_upgrade();
+
+		$this->assertFileDoesNotExist( $batch, 'The batch file does not outlive the upgrade.' );
+	}
 }

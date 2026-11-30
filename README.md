@@ -3,8 +3,8 @@ Contributors: GamerZ
 Donate link: https://lesterchan.net/site/donation/  
 Tags: database, backup, restore, optimize, repair  
 Requires at least: 6.8  
-Tested up to: 7.1  
-Stable tag: 4.0.0  
+Tested up to: 7.2  
+Stable tag: 4.0.1  
 Requires PHP: 8.2  
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -114,6 +114,12 @@ wp dbmanager drop <table>... --yes
 8. Database Settings: the paths, the schedule, and where a backup is mailed
 
 ## Changelog
+### 4.0.1
+* FIXED: A backup in progress was written under a file name that could be guessed, the second it started and the database name, and only took its checksum once it had finished. Where the backup folder is served over HTTP, the dump could be downloaded while it was being written, or at any time afterwards if the backup was interrupted. It is now written under a random name from the start
+* FIXED: Backups that earlier versions left under a guessable name are renamed the first time the plugin loads. They still list, restore and delete as before
+* FIXED: A backup that could not be renamed was reported under a path that did not exist
+* FIXED: On Windows, the temporary batch file that runs the backup had a fixed name. It is now random, and a leftover one is deleted
+
 ### 4.0.0
 * FIXED: Changing the backup folder on the settings screen left the new folder unprotected. The `.htaccess`, the `Web.config`, the silence-is-golden `index.php` and the `0750` were only ever written on activation and from the "try to fix" notice, so backups were then written to a bare directory — and the shipped default lives inside `wp-content`, which is served. A dump contains the users table
 * FIXED: The download and folder-repair handlers were registered on every request, front end included, where neither can legitimately arrive. Appending `?try_fix=1` to any URL on the site turned it into an "Access Denied" page, because the capability check runs before the nonce

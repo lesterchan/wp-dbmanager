@@ -60,6 +60,28 @@ class WP_DBManager_Backups_Test extends WP_DBManager_TestCase {
 	}
 
 	/**
+	 * A random token is not shown as though it were a checksum.
+	 */
+	public function test_parse_filename_does_not_call_a_token_a_checksum() {
+		$file = WP_DBManager_Backups::parse_filename( WP_DBManager_Backups::unguessable_name( '1700000000_-_sitedb.sql' ) );
+
+		$this->assertSame( '-', $file['checksum'], 'A random token says nothing about the file, so it reads as no checksum.' );
+		$this->assertSame( '1700000000', $file['timestamp'], 'The timestamp is still read.' );
+		$this->assertSame( 'sitedb.sql', $file['database'], 'And so is the database.' );
+	}
+
+	/**
+	 * Two tokens for one name differ.
+	 */
+	public function test_an_unguessable_name_is_different_every_time() {
+		$this->assertNotSame(
+			WP_DBManager_Backups::unguessable_name( '1700000000_-_sitedb.sql' ),
+			WP_DBManager_Backups::unguessable_name( '1700000000_-_sitedb.sql' ),
+			'A token that repeats can be guessed.'
+		);
+	}
+
+	/**
 	 * A name from before checksums were added still parses.
 	 */
 	public function test_parse_filename_reads_a_legacy_name() {

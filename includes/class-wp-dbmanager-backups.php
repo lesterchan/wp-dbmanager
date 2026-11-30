@@ -130,6 +130,52 @@ class WP_DBManager_Backups {
 	}
 
 	/**
+	 * Put a random token in front of a file name.
+	 *
+	 * Forty characters, so that it cannot be mistaken for an md5.
+	 *
+	 * @since 4.0.1
+	 *
+	 * @param string $filename File name.
+	 * @return string
+	 */
+	public static function unguessable_name( $filename ) {
+		return bin2hex( random_bytes( 20 ) ) . '_-_' . $filename;
+	}
+
+	/**
+	 * Rename the dumps that earlier versions left under a guessable name.
+	 *
+	 * Not given their md5: hashing a large dump here could time out the request
+	 * that runs the upgrade.
+	 *
+	 * @since 4.0.1
+	 *
+	 * @return void
+	 */
+	public static function secure_names() {
+		$path = WP_DBManager_Options::backup_path();
+
+		if ( ! self::is_folder_valid( $path ) || ! wp_is_writable( $path ) ) {
+			return;
+		}
+
+		foreach ( self::all( $path ) as $file ) {
+			$filepath = $path . '/' . $file['name'];
+
+			if ( preg_match( '/^\d+_-_/', $file['name'] ) && is_file( $filepath ) ) {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- WP_Filesystem is not initialised on the front-end request an upgrade can run on, and its move() copies when it cannot rename.
+				rename( $filepath, $path . '/' . self::unguessable_name( $file['name'] ) );
+			}
+		}
+
+		// No later backup overwrites this one, and it may hold the password.
+		if ( is_file( $path . '/wp-dbmanager.bat' ) ) {
+			wp_delete_file( $path . '/wp-dbmanager.bat' );
+		}
+	}
+
+	/**
 	 * Break a backup file name into its parts.
 	 *
 	 * @param string $filename Backup file name.
@@ -140,7 +186,8 @@ class WP_DBManager_Backups {
 
 		if ( count( $parts ) > 2 ) {
 			$file = array(
-				'checksum'  => $parts[0],
+				// A name still carrying its random token has no checksum yet.
+				'checksum'  => preg_match( '/^[0-9a-f]{40}$/', $parts[0] ) ? '-' : $parts[0],
 				'timestamp' => $parts[1],
 				'database'  => $parts[2],
 			);

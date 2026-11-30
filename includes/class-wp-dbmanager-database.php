@@ -320,7 +320,8 @@ class WP_DBManager_Database {
 			// cmd.exe cannot be handed a pipeline on stdin the way sh can, so the
 			// command goes into a batch file inside the backup folder and that is
 			// what gets run.
-			$tmpnam = $options['path'] . '/wp-dbmanager.bat';
+			// Randomly named because without an option file it holds the password.
+			$tmpnam = $options['path'] . '/' . WP_DBManager_Backups::unguessable_name( 'wp-dbmanager.bat' );
 
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- WP_Filesystem is not initialised during cron on a host whose filesystem method is not direct, and a scheduled backup is precisely when this runs. The target is the site owner's own backup folder, which the plugin has already established is writable.
 			if ( false === file_put_contents( $tmpnam, $command ) ) {
@@ -386,8 +387,8 @@ class WP_DBManager_Database {
 	/**
 	 * Take a backup.
 	 *
-	 * Writes the dump, checks that it is real, then renames it to carry its own
-	 * md5 so the file name cannot be guessed.
+	 * Writes the dump under a random name, checks that it is real, then renames
+	 * it to carry its own md5. Neither name can be guessed.
 	 *
 	 * @param bool $gzip Whether to gzip the dump.
 	 * @return array {
@@ -400,7 +401,10 @@ class WP_DBManager_Database {
 		$options  = WP_DBManager_Options::get();
 		$path     = $options['path'];
 		$filename = time() . '_-_' . DB_NAME . '.sql' . ( $gzip ? '.gz' : '' );
-		$filepath = $path . '/' . $filename;
+
+		// Random from the first byte: the folder may be served, and an interrupted
+		// backup never reaches the rename below.
+		$filepath = $path . '/' . WP_DBManager_Backups::unguessable_name( $filename );
 
 		$defaults_file = self::write_defaults_file();
 		$error         = self::execute( self::dump_command( $filepath, $gzip, $defaults_file ) );
@@ -440,10 +444,11 @@ class WP_DBManager_Database {
 
 		$renamed = $path . '/' . md5_file( $filepath ) . '_-_' . $filename;
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- WP_Filesystem::move() copies and deletes when it cannot rename, which on a multi-gigabyte dump means briefly needing twice the disk. Both names are inside the site's own backup folder, so a plain rename is atomic and is what is wanted.
-		rename( $filepath, $renamed );
+		$is_renamed = rename( $filepath, $renamed );
 
+		// A dump that kept its random name is still a good backup.
 		$result['success']  = true;
-		$result['filepath'] = $renamed;
+		$result['filepath'] = $is_renamed ? $renamed : $filepath;
 
 		return $result;
 	}

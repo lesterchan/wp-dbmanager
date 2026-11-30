@@ -278,6 +278,94 @@ class WP_DBManager_Database_Test extends WP_DBManager_TestCase {
 	}
 
 	/**
+	 * Write a stand-in for mysqldump.
+	 *
+	 * @param string $body Shell script body.
+	 * @return void
+	 */
+	protected function use_fake_mysqldump( $body ) {
+		$bin_dir = $this->backup_dir . '/bin';
+		wp_mkdir_p( $bin_dir );
+
+		$script = $bin_dir . '/mysqldump';
+		self::write_file( $script, "#!/bin/sh\n" . $body . "\n" );
+		self::filesystem()->chmod( $script, 0755 );
+
+		$options                  = WP_DBManager_Options::get();
+		$options['mysqldumppath'] = $script;
+		update_option( WP_DBManager_Options::OPTION, $options );
+	}
+
+	/**
+	 * The name on disk while the dump is still running cannot be guessed.
+	 *
+	 * The stand-in lists the backup folder into its own dump, so the finished
+	 * file records the name it had while it was being written.
+	 *
+	 * @dataProvider data_gzip
+	 *
+	 * @param bool $gzip Whether to gzip the dump.
+	 */
+	public function test_a_dump_in_progress_has_an_unguessable_name( $gzip ) {
+		$this->use_fake_mysqldump( 'ls ' . escapeshellarg( $this->backup_dir ) . ' | grep sql' );
+
+		$result = WP_DBManager_Database::backup( $gzip );
+
+		$this->assertTrue( $result['success'], 'The stand-in dump is accepted, or the names below prove nothing.' );
+
+		$contents = file_get_contents( $result['filepath'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_get_contents
+		$names    = array_filter( explode( "\n", $gzip ? (string) gzdecode( $contents ) : $contents ) );
+
+		$this->assertCount( 1, $names, 'Exactly one dump is on disk while it is being written.' );
+		$this->assertMatchesRegularExpression(
+			'/^[0-9a-f]{40}_-_\d+_-_' . preg_quote( DB_NAME, '/' ) . '\.sql' . ( $gzip ? '\.gz' : '' ) . '$/',
+			reset( $names ),
+			'And its name opens with a random token rather than the second it started.'
+		);
+		$this->assertCount( 1, WP_DBManager_Backups::all( $this->backup_dir ), 'The random name is gone once the dump has its checksum.' );
+	}
+
+	/**
+	 * Both kinds of dump.
+	 *
+	 * @return array
+	 */
+	public static function data_gzip() {
+		return array(
+			'plain' => array( false ),
+			'gzip'  => array( true ),
+		);
+	}
+
+	/**
+	 * A dump that cannot be renamed is reported under the name it really has.
+	 */
+	public function test_a_dump_that_cannot_be_renamed_reports_its_real_path() {
+		$this->use_fake_mysqldump( 'echo "CREATE TABLE x (id INT);"' );
+
+		// A folder sitting on the final name is what makes the rename fail, and
+		// the backup may start in any of the next few seconds.
+		$checksum = md5( "CREATE TABLE x (id INT);\n" );
+		$now      = time();
+
+		for ( $i = 0; $i < 10; $i++ ) {
+			wp_mkdir_p( $this->backup_dir . '/' . $checksum . '_-_' . ( $now + $i ) . '_-_' . DB_NAME . '.sql' );
+		}
+
+		set_error_handler( '__return_true' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_set_error_handler -- The rename is meant to fail, and PHP warns when it does.
+
+		try {
+			$result = WP_DBManager_Database::backup( false );
+		} finally {
+			restore_error_handler();
+		}
+
+		$this->assertTrue( $result['success'], 'A good dump is still a backup when only its rename failed.' );
+		$this->assertTrue( is_file( $result['filepath'] ), 'And the path reported is the file that exists.' );
+		$this->assertMatchesRegularExpression( '/^[0-9a-f]{40}_-_/', basename( $result['filepath'] ), 'Which keeps the random name rather than a guessable one.' );
+	}
+
+	/**
 	 * A gzipped dump that really has content is accepted.
 	 *
 	 * The guard above must not be so strict that it throws away good backups.

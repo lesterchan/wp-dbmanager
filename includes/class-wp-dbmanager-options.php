@@ -235,6 +235,9 @@ class WP_DBManager_Options {
 		// renamed in place.
 		WP_DBManager_Cron::migrate();
 
+		// After the settings have moved, because it reads the folder from them.
+		WP_DBManager_Backups::secure_names();
+
 		update_option(
 			self::VERSION,
 			array(

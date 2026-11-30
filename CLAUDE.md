@@ -44,6 +44,10 @@ three checked whether the dump had produced a file. Do not add a fourth.
   client ignores it.
 * `wp_dbmanager_before_escapeshellcmd` fires before each command is assembled and
   is unchanged from 3.0.0 — it is public API.
+* **A dump is written under a random name and only then renamed to its md5.** The
+  folder may be served and an interrupted backup never reaches the rename, so
+  the name has to be unguessable from the first byte. The token is forty hex
+  characters so that `parse_filename()` can tell it from a checksum.
 * `detect_binaries()` shells `which` only after `is_function_disabled( 'exec' )`
   has said `exec()` is available.
 
