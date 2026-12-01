@@ -115,7 +115,7 @@ wp dbmanager drop <table>... --yes
 
 ## Changelog
 ### 4.0.1
-* FIXED: A backup in progress was written under a file name that could be guessed, the second it started and the database name, and only took its checksum once it had finished. Where the backup folder is served over HTTP, the dump could be downloaded while it was being written, or at any time afterwards if the backup was interrupted. It is now written under a random name from the start
+* FIXED: A backup in progress was written under a file name that could be guessed, the second it started and the database name, and only took its checksum once it had finished. Where the backup folder is served over HTTP, the dump could be downloaded while it was being written, or at any time afterwards if the backup was interrupted. It is now written under a random name from the start. Props Herman M. Montes for reporting it
 * FIXED: Backups that earlier versions left under a guessable name are renamed the first time the plugin loads. They still list, restore and delete as before
 * FIXED: A backup that could not be renamed was reported under a path that did not exist
 * FIXED: On Windows, the temporary batch file that runs the backup had a fixed name. It is now random, and a leftover one is deleted
