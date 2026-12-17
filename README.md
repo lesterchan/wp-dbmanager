@@ -4,7 +4,7 @@ Donate link: https://lesterchan.net/site/donation/
 Tags: database, backup, restore, optimize, repair  
 Requires at least: 6.8  
 Tested up to: 7.2  
-Stable tag: 4.0.1  
+Stable tag: 4.0.2  
 Requires PHP: 8.2  
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -64,7 +64,7 @@ wp dbmanager drop <table>... --yes
 
 `optimize` and `repair` take table names or `--all`. `empty` and `drop` take names only: emptying or dropping every table in a database is not maintenance, and the screen at least shows you the list before you tick it.
 
-**There is no `run` subcommand.** WP-CLI already ships `wp db query`, which reaches the same database through the same client, so the `Run SQL Query` screen has no command counterpart. That screen is unchanged and still works.
+**There is no `run` subcommand.** WP-CLI already ships `wp db query`, which reaches the same database through the same client, so the `Run SQL Query` screen has no command counterpart.
 
 `wp dbmanager` checks no capability. WP-CLI has no logged-in user unless you ask for one with `--user`, and whoever can run it can already read the credentials in `wp-config.php`, so a check would refuse every scheduled backup script while protecting nothing. The `install_plugins` gate on the admin screens is unchanged.
 
@@ -102,6 +102,12 @@ wp dbmanager drop <table>... --yes
 * If it has to stay inside the web root, see *Securing The Backup Folder* above. On nginx the bundled `.htaccess` does nothing at all; you need a `location` block.
 * The `Backup DB` page requests a file from the folder and reports what your server actually returned, so it is telling you what a visitor would get rather than guessing. If you have verified it yourself and want the notice gone anyway, set `Hide Admin Notices` to `Yes` under `Settings`.
 
+### Run SQL Query now fails with a syntax error
+
+* Since 4.0.2 a query ends at a semicolon, not at the end of a line, so one query can span as many lines as it needs.
+* Several queries typed on separate lines without semicolons are now read as one query, which MySQL rejects, so nothing runs. End each query with `;` and run it again.
+* Comments (`-- `, `#` and `/* */`) are skipped, so a query pasted together with its explanation still runs.
+
 ## Screenshots
 
 1. Database, the server it runs on and the size of every table
@@ -114,6 +120,12 @@ wp dbmanager drop <table>... --yes
 8. Database Settings: the paths, the schedule, and where a backup is mailed
 
 ## Changelog
+### 4.0.2
+* FIXED: `Run SQL Query` read every line as a separate query. A `DELETE` or `UPDATE` pasted across several lines ran its first line on its own, without the `WHERE` on the next line, and so changed every row in the table. A query now ends at a semicolon and can span as many lines as it needs
+* FIXED: A line `Run SQL Query` did not recognise was skipped without a word, which is how that `WHERE` went missing unseen. It is now reported as not run, and counted
+* BREAKING: Several queries on separate lines must each end with a semicolon. Without them the lines are sent as one query, which MySQL rejects, so nothing runs. See the FAQ
+* NEW: Comments in `Run SQL Query` (`-- `, `#` and `/* */`) are skipped, so a query pasted with its explanation still runs
+
 ### 4.0.1
 * FIXED: A backup in progress was written under a file name that could be guessed, the second it started and the database name, and only took its checksum once it had finished. Where the backup folder is served over HTTP, the dump could be downloaded while it was being written, or at any time afterwards if the backup was interrupted. It is now written under a random name from the start. Props Herman M. Montes for reporting it
 * FIXED: Backups that earlier versions left under a guessable name are renamed the first time the plugin loads. They still list, restore and delete as before
@@ -172,6 +184,10 @@ wp dbmanager drop <table>... --yes
 * NOTE: The bare "To", "From" and "and" labels carry translator context now, because a single word out of context is not enough to translate from. Those three msgids changed, so existing translations of them fall back to English until they are retranslated
 
 ## Upgrade Notice
+
+### 4.0.2
+
+`Run SQL Query` now ends each query at a semicolon instead of at a new line, so a `DELETE` or `UPDATE` pasted across several lines keeps its `WHERE`. Several queries on separate lines must each end with a semicolon.
 
 ### 4.0.0
 

@@ -252,11 +252,55 @@ class WP_DBManager_Tables_Test extends WP_DBManager_TestCase {
 	}
 
 	/**
-	 * Blank lines between statements are not counted as queries.
+	 * The console splits at semicolons, never at new lines.
+	 *
+	 * @dataProvider data_splits
+	 *
+	 * @param string             $blob     Textarea contents.
+	 * @param array<int, string> $expected Statements.
 	 */
-	public function test_split_queries_drops_blank_lines() {
-		$queries = WP_DBManager_Tables::split_queries( "SELECT 1\n\n  \nSELECT 2\r\n" );
+	public function test_split_queries( $blob, $expected ) {
+		$this->assertSame( $expected, WP_DBManager_Tables::split_queries( $blob ), 'The blob is split into the statements it holds.' );
+	}
 
-		$this->assertSame( array( 'SELECT 1', 'SELECT 2' ), $queries, 'Blank lines are dropped, leaving only the statements.' );
+	/**
+	 * Blobs and the statements they must split into.
+	 *
+	 * @return array<string, array{0: string, 1: array<int, string>}>
+	 */
+	public function data_splits() {
+		return array(
+			'a multi-line delete keeps its where'   => array( "DELETE FROM t\nWHERE id = 5;", array( "DELETE FROM t\nWHERE id = 5" ) ),
+			'one statement per semicolon'           => array( "INSERT INTO t VALUES (1);\r\nINSERT INTO t VALUES (2);\n", array( 'INSERT INTO t VALUES (1)', 'INSERT INTO t VALUES (2)' ) ),
+			'two statements on one line'            => array( 'DELETE FROM t WHERE id = 1; DELETE FROM t WHERE id = 2', array( 'DELETE FROM t WHERE id = 1', 'DELETE FROM t WHERE id = 2' ) ),
+			'the last semicolon is optional'        => array( "UPDATE t SET v = 1;\nUPDATE t\nSET v = 2\nWHERE id = 3", array( 'UPDATE t SET v = 1', "UPDATE t\nSET v = 2\nWHERE id = 3" ) ),
+			'lines without semicolons are one'      => array( "INSERT INTO t VALUES (1)\nINSERT INTO t VALUES (2)", array( "INSERT INTO t VALUES (1)\nINSERT INTO t VALUES (2)" ) ),
+			'empty statements are dropped'          => array( " ;;\n \n ; ", array() ),
+			'semicolon in single quotes'            => array( "INSERT INTO t VALUES ('a;b');", array( "INSERT INTO t VALUES ('a;b')" ) ),
+			'semicolon in double quotes'            => array( 'INSERT INTO t VALUES ("a;b");', array( 'INSERT INTO t VALUES ("a;b")' ) ),
+			'semicolon in backticks'                => array( 'INSERT INTO `a;b` VALUES (1);', array( 'INSERT INTO `a;b` VALUES (1)' ) ),
+			'backslash-escaped quote'               => array( "INSERT INTO t VALUES ('it\\'s; fine');", array( "INSERT INTO t VALUES ('it\\'s; fine')" ) ),
+			'doubled quote'                         => array( "INSERT INTO t VALUES ('it''s; fine');", array( "INSERT INTO t VALUES ('it''s; fine')" ) ),
+			'dash comment is dropped'               => array( "-- remove one; carefully\nDELETE FROM t WHERE id = 1;", array( 'DELETE FROM t WHERE id = 1' ) ),
+			'hash comment is dropped'               => array( "DELETE FROM t # one; row\nWHERE id = 1;", array( "DELETE FROM t  \nWHERE id = 1" ) ),
+			'block comment is dropped'              => array( '/* a; b */ DELETE FROM t WHERE id = 1', array( 'DELETE FROM t WHERE id = 1' ) ),
+			'a comment cannot hide a refused start' => array( "/* note */ SELECT 1;\n-- x\nDROP TABLE t", array( 'SELECT 1', 'DROP TABLE t' ) ),
+			'double dash without space is maths'    => array( 'UPDATE t SET v = v--1 WHERE id = 1;', array( 'UPDATE t SET v = v--1 WHERE id = 1' ) ),
+			'comment markers inside quotes stay'    => array( "INSERT INTO t VALUES ('-- #; /*');", array( "INSERT INTO t VALUES ('-- #; /*')" ) ),
+			'an unterminated quote runs to the end' => array( "INSERT INTO t VALUES ('a;\nb", array( "INSERT INTO t VALUES ('a;\nb" ) ),
+		);
+	}
+
+	/**
+	 * The reported data loss: a DELETE pasted across lines removes only the row its WHERE names.
+	 */
+	public function test_a_multi_line_delete_keeps_its_where() {
+		global $wpdb;
+
+		foreach ( WP_DBManager_Tables::split_queries( "DELETE FROM `{$this->scratch}`\nWHERE v = 'a';" ) as $query ) {
+			WP_DBManager_Tables::run_query( $query );
+		}
+
+		$this->assertSame( array( 'b' ), $wpdb->get_col( "SELECT v FROM `{$this->scratch}`" ), 'Only the row the WHERE names is gone.' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 }

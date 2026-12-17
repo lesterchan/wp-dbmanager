@@ -758,11 +758,9 @@ class WP_DBManager_Screens {
 					$success = 0;
 
 					foreach ( $queries as $query ) {
+						// An unrecognised statement is reported, not skipped: a silent skip
+						// is how a split-off WHERE once went unnoticed.
 						$outcome = WP_DBManager_Tables::run_query( $query );
-
-						if ( 'ignored' === $outcome ) {
-							continue;
-						}
 
 						++$total;
 
@@ -791,9 +789,9 @@ class WP_DBManager_Screens {
 	<form method="post" action="<?php echo esc_url( WP_DBManager_Admin::page_url( 'run' ) ); ?>">
 		<?php wp_nonce_field( 'wp-dbmanager_run' ); ?>
 		<p>
-			<label for="sql_query"><strong><?php esc_html_e( 'Separate Multiple Queries With A New Line', 'wp-dbmanager' ); ?></strong></label>
+			<label for="sql_query"><strong><?php esc_html_e( 'End Each Query With A Semicolon', 'wp-dbmanager' ); ?></strong></label>
 		</p>
-		<p class="description"><?php esc_html_e( 'Use Only INSERT, UPDATE, REPLACE, DELETE, CREATE and ALTER statements.', 'wp-dbmanager' ); ?></p>
+		<p class="description"><?php esc_html_e( 'A query can span several lines. Use Only INSERT, UPDATE, REPLACE, DELETE, CREATE and ALTER statements.', 'wp-dbmanager' ); ?></p>
 		<p>
 			<textarea id="sql_query" name="sql_query" class="large-text code" rows="20" dir="ltr"></textarea>
 		</p>

@@ -200,6 +200,15 @@ class WP_DBManager_Screens_Test extends WP_DBManager_TestCase {
 				),
 				'0/1',
 			),
+			'an unrecognised statement'     => array(
+				'run',
+				'wp-dbmanager_run',
+				array(
+					'do'        => 'Run',
+					'sql_query' => 'TRUNCATE TABLE wp_options',
+				),
+				'0/1',
+			),
 		);
 	}
 

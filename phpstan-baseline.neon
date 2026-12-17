@@ -523,12 +523,6 @@ parameters:
 			path: includes/class-wp-dbmanager-tables.php
 
 		-
-			message: '#^Method WP_DBManager_Tables\:\:split_queries\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: includes/class-wp-dbmanager-tables.php
-
-		-
 			message: '#^Method WP_DBManager_Tables\:\:status\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1

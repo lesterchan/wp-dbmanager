@@ -34,7 +34,7 @@ const {
  * Type a query into the console and run it.
  *
  * @param {import('@playwright/test').Page} page  Page under test.
- * @param {string}                          query One or more statements, newline separated.
+ * @param {string}                          query One or more statements, each ending in a semicolon.
  * @return {Promise<void>} Resolves once the screen has come back.
  */
 async function runQuery( page, query ) {
@@ -289,16 +289,37 @@ test.describe( 'The SQL console', () => {
 		expect( scratchState().rows ).toBe( 3 );
 	} );
 
-	test( 'several statements on separate lines are counted one by one', async ( { page } ) => {
+	test( 'several statements ending in semicolons are counted one by one', async ( { page } ) => {
 		await runQuery(
 			page,
-			`INSERT INTO \`${ table }\` ( label ) VALUES ( 'one' )\n` +
-				`INSERT INTO \`${ table }\` ( label ) VALUES ( 'two' )\n` +
-				`DELETE FROM \`${ table }\` WHERE label = 'one'`,
+			`INSERT INTO \`${ table }\` ( label ) VALUES ( 'one' );\n` +
+				`INSERT INTO \`${ table }\` ( label ) VALUES ( 'two' );\n` +
+				`DELETE FROM \`${ table }\` WHERE label = 'one';`,
 		);
 
 		await expect( page.locator( '.notice-info' ) ).toContainText( '3/3' );
 		expect( scratchState().rows ).toBe( 3 );
+	} );
+
+	test( 'a DELETE pasted across lines keeps its WHERE', async ( { page } ) => {
+		// The reported data loss: split per line, the first line ran on its own
+		// and emptied the table, and the WHERE on the next was skipped unseen.
+		await runQuery( page, `DELETE FROM \`${ table }\`\nWHERE label = 'row 1';` );
+
+		await expect( page.locator( '.notice-info' ) ).toContainText( '1/1' );
+		expect( scratchState().rows ).toBe( 1 );
+	} );
+
+	test( 'statements on separate lines without semicolons run as one and fail', async ( {
+		page,
+	} ) => {
+		await runQuery(
+			page,
+			`DELETE FROM \`${ table }\`\n` + `DELETE FROM \`${ table }\` WHERE label = 'one'`,
+		);
+
+		await expect( page.locator( '.notice-info' ) ).toContainText( '0/1' );
+		expect( scratchState().rows ).toBe( 2 );
 	} );
 
 	test( 'an empty console says so rather than reporting a run', async ( { page } ) => {
@@ -343,16 +364,17 @@ test.describe( 'The SQL console', () => {
 		expect( state.rows ).toBe( 2 );
 	} );
 
-	test( 'a statement the console does not recognise is ignored rather than run', async ( {
+	test( 'a statement the console does not recognise is reported and not run', async ( {
 		page,
 	} ) => {
 		await runQuery( page, 'TRUNCATE TABLE wp_options' );
 
-		// Neither allowed nor explicitly refused, so it is skipped and never
-		// counted -- which is what "0/0" says. The alternative, running anything
-		// unrecognised, is how a console becomes a way to do the one thing it was
-		// meant to keep behind a screen with a confirmation on it.
-		await expect( page.locator( '.notice-info' ) ).toContainText( '0/0' );
+		// Neither allowed nor explicitly refused, so it never runs: running anything
+		// unrecognised would let the console do what the Empty/Drop screen keeps
+		// behind a confirmation. It is still reported, because a silent skip hid a
+		// WHERE that had been split off its DELETE.
+		await expect( page.locator( '.notice-error' ) ).toContainText( 'TRUNCATE TABLE' );
+		await expect( page.locator( '.notice-info' ) ).toContainText( '0/1' );
 
 		expect(
 			wpEval(

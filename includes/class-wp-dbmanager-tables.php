@@ -157,23 +157,70 @@ class WP_DBManager_Tables {
 	}
 
 	/**
-	 * Split a submitted console blob into individual statements.
+	 * Split a submitted console blob into statements, each ending at a semicolon.
+	 *
+	 * Splitting on new lines ran the first line of a multi-line DELETE without
+	 * its WHERE. Semicolons inside quotes, backticks and comments do not end a
+	 * statement, and comments are dropped so what is checked is what is sent.
 	 *
 	 * @param string $blob Raw textarea contents.
-	 * @return array
+	 * @return array<int, string>
 	 */
 	public static function split_queries( $blob ) {
 		$queries = array();
+		$current = '';
+		$quote   = '';
+		$length  = strlen( $blob );
 
-		foreach ( explode( "\n", $blob ) as $line ) {
-			$line = preg_replace( "/[\r\n]+/", '', trim( $line ) );
+		for ( $i = 0; $i < $length; $i++ ) {
+			$char = $blob[ $i ];
+			$next = $i + 1 < $length ? $blob[ $i + 1 ] : '';
 
-			if ( ! empty( $line ) ) {
-				$queries[] = $line;
+			if ( '' !== $quote ) {
+				$current .= $char;
+
+				if ( '\\' === $char && '`' !== $quote && '' !== $next ) {
+					$current .= $next;
+					++$i;
+				} elseif ( $char === $quote ) {
+					$quote = '';
+				}
+				continue;
 			}
+
+			if ( "'" === $char || '"' === $char || '`' === $char ) {
+				$quote    = $char;
+				$current .= $char;
+				continue;
+			}
+
+			// MySQL only reads "--" as a comment when whitespace follows it.
+			if ( '#' === $char || ( '-' === $char && '-' === $next && ( $i + 2 >= $length || ctype_space( $blob[ $i + 2 ] ) ) ) ) {
+				$end      = strpos( $blob, "\n", $i );
+				$i        = false === $end ? $length : $end - 1;
+				$current .= ' ';
+				continue;
+			}
+
+			if ( '/' === $char && '*' === $next ) {
+				$end      = strpos( $blob, '*/', $i + 2 );
+				$i        = false === $end ? $length : $end + 1;
+				$current .= ' ';
+				continue;
+			}
+
+			if ( ';' === $char ) {
+				$queries[] = $current;
+				$current   = '';
+				continue;
+			}
+
+			$current .= $char;
 		}
 
-		return $queries;
+		$queries[] = $current;
+
+		return array_values( array_filter( array_map( 'trim', $queries ), static fn( $query ) => '' !== $query ) );
 	}
 
 	/**
