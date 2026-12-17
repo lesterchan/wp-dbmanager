@@ -9,7 +9,7 @@ Requires PHP: 8.2
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Manages your WordPress database.
+Manages your WordPress database: optimize, repair, back up and restore it, drop or empty tables, run queries and schedule backups.
 
 ## Description
 WP-DBManager looks after the database behind your site: it backs it up, restores it, optimizes and repairs it, empties or drops tables and runs queries you write, all from wp-admin rather than from a shell or phpMyAdmin. Backups, optimization and repair can be left to run on a schedule, and the backup can be emailed to you when it finishes.

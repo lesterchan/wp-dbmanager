@@ -1,6 +1,6 @@
 {
 	"name": "lesterchan/wp-dbmanager",
-	"description": "Manages your WordPress database. Allows you to optimize database, repair database, backup database, restore database, delete backup database , drop/empty tables and run selected queries. Supports automatic scheduling of backing up, optimizing and repairing of database.",
+	"description": "Manages your WordPress database: optimize, repair, back up and restore it, drop or empty tables, run queries and schedule backups.",
 	"type": "wordpress-plugin",
 	"homepage": "https://wordpress.org/plugins/wp-dbmanager/",
 	"license": "GPL-2.0-or-later",
