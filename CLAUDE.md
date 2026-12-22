@@ -191,8 +191,3 @@ the version string.
 `test-folder.php` the probe's three states; `test-cron.php` the job renaming and
 rescheduling; `test-cli.php` the command, including the subcommands it
 deliberately does not have.
-
-## Pending
-
-Nothing outstanding. The settings screen heading reads "Database Settings" —
-check `class-wp-dbmanager-settings.php` before renaming anything.
