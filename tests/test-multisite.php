@@ -57,6 +57,26 @@ class WP_DBManager_Multisite_Test extends WP_DBManager_TestCase {
 	}
 
 	/**
+	 * Without file changes the screens fall back to a super admin capability.
+	 *
+	 * The network lets site admins manage plugins here, so they hold activate_plugins.
+	 *
+	 * @return void
+	 */
+	public function test_site_admins_stay_out_when_file_mods_are_disallowed() {
+		add_filter( 'file_mod_allowed', '__return_false' );
+		update_site_option( 'menu_items', array( 'plugins' => 1 ) );
+
+		$this->assertTrue( WP_DBManager_Admin::current_user_can( 'sql' ), 'A super admin can still reach the screens.' );
+
+		$site_admin = $this->create_admin();
+		revoke_super_admin( $site_admin );
+		wp_set_current_user( $site_admin );
+		$this->assertTrue( current_user_can( 'activate_plugins' ), 'The site admin really holds activate_plugins, or the refusal below proves nothing.' );
+		$this->assertFalse( WP_DBManager_Admin::current_user_can( 'sql' ), 'A site admin must not reach Run SQL Query.' );
+	}
+
+	/**
 	 * Network activation seeds the option row on every site, not just this one.
 	 *
 	 * The backup folder is left out of the assertion on purpose: its location

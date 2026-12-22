@@ -268,18 +268,23 @@ class WP_DBManager_Admin {
 	 * @return string
 	 */
 	public static function capability( $context = '' ) {
+		// DISALLOW_FILE_MODS denies install_plugins to everyone. The network fallback
+		// must stay super admin only: site admins can hold activate_plugins there.
+		$fallback = is_multisite() ? 'manage_network_plugins' : 'activate_plugins';
+
 		/**
 		 * Filters the capability required to reach a WP-DBManager screen.
 		 *
 		 * The default is install_plugins rather than manage_options because
-		 * these screens restore, empty and drop tables.
+		 * these screens restore, empty and drop tables. Where file changes are
+		 * disallowed it is activate_plugins, or manage_network_plugins on a network.
 		 *
 		 * @since 4.0.0
 		 *
 		 * @param string $capability The required capability.
 		 * @param string $context    What is being gated.
 		 */
-		return (string) apply_filters( 'wp_dbmanager_capability', self::CAPABILITY, $context );
+		return (string) apply_filters( 'wp_dbmanager_capability', wp_is_file_mod_allowed( 'capability_update_core' ) ? self::CAPABILITY : $fallback, $context );
 	}
 
 	/**

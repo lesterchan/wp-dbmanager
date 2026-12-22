@@ -59,6 +59,10 @@ multisite test fails on it, fix the test (commit `9860c22`); weakening this gate
 would hand the Run SQL Query console to every site administrator on a network.
 Delegation goes through `wp_dbmanager_capability`.
 
+Where `DISALLOW_FILE_MODS` is set, core denies `install_plugins` to everyone, so
+`capability()` falls back to `activate_plugins`, or `manage_network_plugins` on a
+network. Never `activate_plugins` there: a network can let site admins hold it.
+
 ## The backup folder probe
 
 `WP_DBManager_Folder::is_public()` asks the server over HTTP whether the backup

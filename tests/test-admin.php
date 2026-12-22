@@ -134,6 +134,19 @@ class WP_DBManager_Admin_Test extends WP_DBManager_TestCase {
 	}
 
 	/**
+	 * DISALLOW_FILE_MODS denies install_plugins to everyone, which hid the whole menu.
+	 */
+	public function test_the_screens_stay_reachable_when_file_mods_are_disallowed() {
+		add_filter( 'file_mod_allowed', '__return_false' );
+
+		$this->assertFalse( current_user_can( 'install_plugins' ), 'Core really does withhold install_plugins, or the rest proves nothing.' );
+		$this->assertTrue( WP_DBManager_Admin::current_user_can( 'manager' ), 'The user who runs the site can still reach the screens.' );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertFalse( WP_DBManager_Admin::current_user_can( 'manager' ), 'An editor still cannot.' );
+	}
+
+	/**
 	 * The menu itself asks the filter rather than the constant.
 	 */
 	public function test_the_menu_honours_the_capability_filter() {
