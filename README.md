@@ -124,6 +124,7 @@ wp dbmanager drop <table>... --yes
 * FIXED: `Run SQL Query` read every line as a separate query. A `DELETE` or `UPDATE` pasted across several lines ran its first line on its own, without the `WHERE` on the next line, and so changed every row in the table. A query now ends at a semicolon and can span as many lines as it needs
 * FIXED: A line `Run SQL Query` did not recognise was skipped without a word, which is how that `WHERE` went missing unseen. It is now reported as not run, and counted
 * FIXED: The `Database` menu disappeared for everyone, administrators included, on a site that sets `DISALLOW_FILE_MODS`, because WordPress then withholds the `install_plugins` capability the screens ask for. They now ask for `activate_plugins` on such a site, and still require a super admin on a network
+* FIXED: Saving any setting made the scheduled backup, optimize and repair due immediately. A job whose own schedule did not change now keeps its next run. Props trailwww-cell
 * BREAKING: Several queries on separate lines must each end with a semicolon. Without them the lines are sent as one query, which MySQL rejects, so nothing runs. See the FAQ
 * NEW: Comments in `Run SQL Query` (`-- `, `#` and `/* */`) are skipped, so a query pasted with its explanation still runs
 
