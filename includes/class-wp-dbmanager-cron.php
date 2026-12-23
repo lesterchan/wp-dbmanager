@@ -140,13 +140,22 @@ class WP_DBManager_Cron {
 	 * @return void
 	 */
 	public static function reschedule() {
-		$options = WP_DBManager_Options::get();
+		$options   = WP_DBManager_Options::get();
+		$schedules = wp_get_schedules();
 
 		foreach ( self::jobs() as $job => $hook ) {
+			// An unrelated settings change must not bring a future job forward to now.
+			$event      = wp_get_scheduled_event( $hook );
+			$recurrence = 'wp_dbmanager_' . $job;
+			if ( (int) $options[ $job . '_period' ] > 0 && $event && $recurrence === $event->schedule
+				&& isset( $schedules[ $recurrence ] ) && $event->interval === $schedules[ $recurrence ]['interval'] ) {
+				continue;
+			}
+
 			wp_clear_scheduled_hook( $hook );
 
 			if ( (int) $options[ $job . '_period' ] > 0 ) {
-				wp_schedule_event( time(), 'wp_dbmanager_' . $job, $hook );
+				wp_schedule_event( time(), $recurrence, $hook );
 			}
 		}
 	}
