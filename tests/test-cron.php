@@ -123,6 +123,23 @@ class WP_DBManager_Cron_Test extends WP_DBManager_TestCase {
 	}
 
 	/**
+	 * Retention changes must not trigger an immediate backup.
+	 */
+	public function test_retention_change_preserves_the_next_backup() {
+		$this->save( array( 'backup_period' => DAY_IN_SECONDS, 'max_backup' => 10 ) );
+		$hook = 'wp_dbmanager_cron_backup';
+		$next = time() + 10 * HOUR_IN_SECONDS;
+		wp_clear_scheduled_hook( $hook );
+		wp_schedule_event( $next, 'wp_dbmanager_backup', $hook );
+
+		$this->save( array( 'max_backup' => 20 ) );
+		$this->assertSame( $next, wp_next_scheduled( $hook ) );
+
+		$this->save( array( 'backup_period' => HOUR_IN_SECONDS ) );
+		$this->assertSame( HOUR_IN_SECONDS, wp_get_scheduled_event( $hook )->interval );
+	}
+
+	/**
 	 * Rescheduling does not stack duplicate events.
 	 */
 	public function test_rescheduling_does_not_duplicate_events() {
