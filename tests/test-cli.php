@@ -336,6 +336,50 @@ class WP_DBManager_CLI_Test extends WP_DBManager_TestCase {
 		$this->assertStringContainsString( $this->backup_dir, end( WP_CLI::$successes ), 'And the message names the folder that was looked in.' );
 	}
 
+	/**
+	 * Every other format gets its own empty output, which is what a script parses.
+	 *
+	 * @return void
+	 */
+	public function test_an_empty_backup_list_keeps_to_the_requested_format() {
+		foreach ( array( 'csv', 'json', 'yaml', 'count', 'ids' ) as $format ) {
+			WP_CLI::$items = array();
+
+			$this->run_command( 'backups', array(), array( 'format' => $format ) );
+
+			$this->assertSame( array(), $this->listed_rows(), "The formatter is given no rows for {$format}." );
+			$this->assertSame( $format, end( WP_CLI::$items )['format'], "And is asked for {$format}." );
+			$this->assertEmpty( WP_CLI::$successes, "No sentence is mixed into the {$format} output." );
+			$this->assertEmpty( WP_CLI::$logs, "Nor is any other line mixed into the {$format} output." );
+		}
+	}
+
+	/**
+	 * Every other format gets its own empty output, which is what a script parses.
+	 *
+	 * @return void
+	 */
+	public function test_an_empty_table_list_keeps_to_the_requested_format() {
+		// WordPress always has tables, so the listing is narrowed to none.
+		add_filter(
+			'query',
+			static function ( $query ) {
+				return 'SHOW TABLE STATUS' === $query ? "SHOW TABLE STATUS LIKE 'no-such-table'" : $query;
+			}
+		);
+
+		foreach ( array( 'csv', 'json', 'yaml', 'count', 'ids' ) as $format ) {
+			WP_CLI::$items = array();
+
+			$this->run_command( 'tables', array(), array( 'format' => $format ) );
+
+			$this->assertSame( array(), $this->listed_rows(), "The formatter is given no rows for {$format}." );
+			$this->assertSame( $format, end( WP_CLI::$items )['format'], "And is asked for {$format}." );
+			$this->assertEmpty( WP_CLI::$successes, "No sentence is mixed into the {$format} output." );
+			$this->assertEmpty( WP_CLI::$logs, "Nor is any other line mixed into the {$format} output." );
+		}
+	}
+
 	// --- backup -----------------------------------------------------------
 
 	/**

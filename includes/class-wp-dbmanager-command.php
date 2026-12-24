@@ -112,9 +112,9 @@ class WP_DBManager_Command extends WP_CLI_Command {
 			);
 		}
 
-		if ( empty( $rows ) ) {
-			// A database with no tables is an answer rather than a failure,
-			// however unlikely it is under WordPress.
+		if ( 'table' === $format && empty( $rows ) ) {
+			// An answer rather than a failure. Other formats print their own
+			// empty output, for scripts.
 			WP_CLI::success( __( 'No tables found.', 'wp-dbmanager' ) );
 
 			return;
@@ -163,10 +163,10 @@ class WP_DBManager_Command extends WP_CLI_Command {
 		$path   = WP_DBManager_Options::backup_path();
 		$files  = WP_DBManager_Backups::all( $path );
 
-		if ( empty( $files ) ) {
-			// Naming the folder is the useful half of this message: an empty
-			// listing is far more often a misconfigured path than a site that
-			// has never taken a backup.
+		if ( 'table' === $format && empty( $files ) ) {
+			// The folder is named because an empty listing is most often a
+			// misconfigured path. Other formats print their own empty output,
+			// for scripts.
 			/* translators: %s: backup folder path. */
 			WP_CLI::success( sprintf( __( 'No backups in %s', 'wp-dbmanager' ), $path ) );
 

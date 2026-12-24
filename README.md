@@ -127,6 +127,7 @@ wp dbmanager drop <table>... --yes
 * FIXED: Saving any setting made the scheduled backup, optimize and repair due immediately. A job whose own schedule did not change now keeps its next run. Props trailwww-cell
 * BREAKING: Several queries on separate lines must each end with a semicolon. Without them the lines are sent as one query, which MySQL rejects, so nothing runs. See the FAQ
 * NEW: Comments in `Run SQL Query` (`-- `, `#` and `/* */`) are skipped, so a query pasted with its explanation still runs
+* FIXED: `wp dbmanager backups` and `wp dbmanager tables` answered with a sentence in every `--format` when there was nothing to list, so a script asking for JSON or a count got words. JSON is now `[]`, a count is `0`, and CSV is its header row. The table still says it in words. Props trailwww-cell
 
 ### 4.0.1
 * FIXED: A backup in progress was written under a file name that could be guessed, the second it started and the database name, and only took its checksum once it had finished. Where the backup folder is served over HTTP, the dump could be downloaded while it was being written, or at any time afterwards if the backup was interrupted. It is now written under a random name from the start. Props Herman M. Montes for reporting it
